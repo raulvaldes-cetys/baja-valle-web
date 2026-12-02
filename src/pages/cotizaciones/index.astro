@@ -1,0 +1,129 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+
+// TODO: reemplaza estos datos de ejemplo por los de tu backend
+const todas = [
+  { folio: "BV-0048", cliente: "Ana Ejemplo", empresa: "Viñedo Ejemplo", estado: "Pendiente", articulos: 6, subtotal: 12450, fecha: "2026-11-02" },
+  { folio: "BV-0047", cliente: "Luis Muestra", empresa: "Bodega Muestra", estado: "Enviada", articulos: 3, subtotal: 8300, fecha: "2026-10-30" },
+  { folio: "BV-0046", cliente: "Ana Ejemplo", empresa: "Viñedo Ejemplo", estado: "Aceptada", articulos: 2, subtotal: 4120, fecha: "2026-10-28" },
+  { folio: "BV-0045", cliente: "Sofía Prueba", empresa: "Finca Prueba", estado: "Rechazada", articulos: 9, subtotal: 21900, fecha: "2026-10-27" },
+  { folio: "BV-0044", cliente: "Carlos Demo", empresa: "", estado: "Pendiente", articulos: 1, subtotal: 640, fecha: "2026-10-24" },
+  { folio: "BV-0043", cliente: "Marta Modelo", empresa: "Viñas Modelo", estado: "Enviada", articulos: 4, subtotal: 7215, fecha: "2026-10-22" },
+  { folio: "BV-0042", cliente: "Luis Muestra", empresa: "Bodega Muestra", estado: "Aceptada", articulos: 5, subtotal: 15080, fecha: "2026-10-20" },
+  { folio: "BV-0041", cliente: "Sofía Prueba", empresa: "Finca Prueba", estado: "Pendiente", articulos: 2, subtotal: 1980, fecha: "2026-10-17" },
+];
+
+const ESTADOS = ["Pendiente", "Enviada", "Aceptada", "Rechazada"];
+const POR_PAGINA = 20;
+
+// Filtro y página vienen de la URL
+const params = Astro.url.searchParams;
+const estadoParam = params.get("estado") ?? "";
+const estado = ESTADOS.includes(estadoParam) ? estadoParam : ""; // "" = Todas
+const pagina = Math.max(1, Number(params.get("pagina")) || 1);
+
+// TODO: en tu backend esto lo hace el servidor (filtrar, ordenar y paginar)
+const filtradas = estado ? todas.filter((c) => c.estado === estado) : todas;
+const total = filtradas.length;
+const inicio = (pagina - 1) * POR_PAGINA;
+const filas = filtradas.slice(inicio, inicio + POR_PAGINA);
+const hasta = inicio + filas.length;
+
+// Arma la URL conservando el filtro
+const url = (p: number, e: string) => {
+  const q = new URLSearchParams();
+  if (e) q.set("estado", e);
+  if (p > 1) q.set("pagina", String(p));
+  const s = q.toString();
+  return s ? `/cotizaciones?${s}` : "/cotizaciones";
+};
+
+const mxn = (n: number) =>
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+
+const fecha = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" })
+    .format(new Date(`${iso}T12:00:00`))
+    .replace(/\./g, "");
+
+const hayAnterior = pagina > 1;
+const haySiguiente = hasta < total;
+---
+<AdminLayout titulo="Cotizaciones">
+  <h1>Cotizaciones</h1>
+
+  <nav class="filtros" aria-label="Filtrar por estado">
+    <a
+      href="/cotizaciones"
+      class:list={["filtro", { "filtro--actual": estado === "" }]}
+      aria-current={estado === "" ? "true" : undefined}
+    >
+      Todas
+    </a>
+    {ESTADOS.map((e) => (
+      <a
+        href={url(1, e)}
+        class:list={["filtro", { "filtro--actual": estado === e }]}
+        aria-current={estado === e ? "true" : undefined}
+      >
+        {e}
+      </a>
+    ))}
+  </nav>
+
+  <section class="panel">
+    {filas.length === 0 ? (
+      <p class="vacio">
+        Aún no hay cotizaciones. Aparecerán aquí cuando un cliente envíe una desde la app.
+      </p>
+    ) : (
+      <>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Cliente</th>
+                <th>Empresa</th>
+                <th>Estado</th>
+                <th class="der">Artículos</th>
+                <th class="der">Subtotal</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((c) => (
+                <tr class="fila-link">
+                  <td><a href={`/cotizaciones/${c.folio}`}>{c.folio}</a></td>
+                  <td>{c.cliente || "—"}</td>
+                  <td>{c.empresa || "—"}</td>
+                  <td><span class="etiqueta" data-estado={c.estado}>{c.estado}</span></td>
+                  <td class="der">{c.articulos}</td>
+                  <td class="der">{mxn(c.subtotal)}</td>
+                  <td>{fecha(c.fecha)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="paginacion">
+          <span>{inicio + 1}–{hasta} de {total}</span>
+          <div class="paginacion__botones">
+            {hayAnterior ? (
+              <a href={url(pagina - 1, estado)}>Anterior</a>
+            ) : (
+              <span class="paginacion__off">Anterior</span>
+            )}
+            {haySiguiente ? (
+              <a href={url(pagina + 1, estado)}>Siguiente</a>
+            ) : (
+              <span class="paginacion__off">Siguiente</span>
+            )}
+          </div>
+        </div>
+      </>
+    )}
+  </section>
+</AdminLayout>
+  

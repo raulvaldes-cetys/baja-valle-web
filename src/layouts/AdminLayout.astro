@@ -1,0 +1,56 @@
+---
+import "../styles/admin.css";
+
+interface Props {
+  titulo: string;
+}
+const { titulo } = Astro.props;
+const ruta = Astro.url.pathname;
+
+// TODO: el nombre sale de la sesión
+const usuario = "Admin Ejemplo";
+
+const enlaces = [
+  { href: "/resumen", texto: "Resumen" },
+  { href: "/cotizaciones", texto: "Cotizaciones" },
+  { href: "/usuarios", texto: "Usuarios" },
+  { href: "/bitacora", texto: "Bitácora" },
+];
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo} · Baja Valle</title>
+  </head>
+  <body>
+    <div class="admin">
+      <aside class="menu">
+        <div class="menu__logo">LOGO</div>
+
+        <nav>
+          {enlaces.map((e) => (
+            <a
+              href={e.href}
+              class:list={["menu__link", { "menu__link--actual": ruta.startsWith(e.href) }]}
+              aria-current={ruta.startsWith(e.href) ? "page" : undefined}
+            >
+              {e.texto}
+            </a>
+          ))}
+        </nav>
+
+        <div class="menu__usuario">
+          <p>{usuario}</p>
+          <!-- TODO: cambia la URL por tu endpoint de cerrar sesión -->
+          <a href="/api/logout">Cerrar sesión</a>
+        </div>
+      </aside>
+
+      <main class="contenido">
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>

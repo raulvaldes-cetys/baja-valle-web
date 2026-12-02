@@ -1,0 +1,151 @@
+---
+import AdminLayout from "../layouts/AdminLayout.astro";
+import Tarjeta from "../components/Tarjeta.astro";
+
+// TODO: reemplaza estos datos de ejemplo por los de tu backend
+const resumen = {
+  cotizaciones: 48,
+  totalCotizado: 312450,
+  contactos: 17,
+  usuarios: 126,
+  admins: 2,
+  clientes: 124,
+};
+
+const porSemana = [4, 6, 5, 8, 7, 9, 5, 4]; // S1 ... S8
+
+const porEstado = [
+  { estado: "Pendiente", cantidad: 21 },
+  { estado: "Enviada", cantidad: 13 },
+  { estado: "Aceptada", cantidad: 9 },
+  { estado: "Rechazada", cantidad: 5 },
+];
+
+const porCategoria = [
+  { categoria: "Corchos", cantidad: 34 },
+  { categoria: "Etiquetas", cantidad: 24 },
+  { categoria: "Riego", cantidad: 16 },
+  { categoria: "Barricas", cantidad: 8 },
+];
+
+const recientes = [
+  { folio: "BV-0048", cliente: "Viñedo Ejemplo", estado: "Pendiente", subtotal: 12450 },
+  { folio: "BV-0047", cliente: "Bodega Muestra", estado: "Enviada", subtotal: 8300 },
+  { folio: "BV-0046", cliente: "Ana Ejemplo", estado: "Aceptada", subtotal: 4120 },
+];
+
+// Moneda en pesos mexicanos
+const mxn = (n: number) =>
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+
+const maxSemana = Math.max(...porSemana, 1);
+const maxEstado = Math.max(...porEstado.map((e) => e.cantidad), 1);
+const maxCategoria = Math.max(...porCategoria.map((c) => c.cantidad), 1);
+
+const sinCotizaciones = resumen.cotizaciones === 0;
+---
+
+<AdminLayout titulo="Resumen">
+  <h1>Resumen</h1>
+  <p class="subtitulo">Últimas 8 semanas</p>
+
+  <!-- 1. Cifras clave -->
+  <section class="tarjetas">
+    <Tarjeta etiqueta="Cotizaciones" valor={resumen.cotizaciones} />
+    <Tarjeta etiqueta="Total cotizado" valor={mxn(resumen.totalCotizado)} />
+    <Tarjeta etiqueta="Contactos recibidos" valor={resumen.contactos} />
+    <Tarjeta
+      etiqueta="Usuarios"
+      valor={resumen.usuarios}
+      secundario={`${resumen.admins} admin · ${resumen.clientes} clientes`}
+    />
+  </section>
+
+  <!-- 2. Dos gráficas simples -->
+  <section class="fila">
+    <div class="panel">
+      <h2>Cotizaciones por semana</h2>
+      {sinCotizaciones ? (
+        <p class="vacio">Aún no hay cotizaciones.</p>
+      ) : (
+        <div class="barras-v">
+          {porSemana.map((n, i) => (
+            <div class="barras-v__col">
+              <span class="barras-v__num">{n}</span>
+              <div class="barras-v__barra" style={`height:${(n / maxSemana) * 100}%`}></div>
+              <span class="barras-v__etiqueta">S{i + 1}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+
+    <div class="panel">
+      <h2>Por estado</h2>
+      {sinCotizaciones ? (
+        <p class="vacio">Aún no hay cotizaciones.</p>
+      ) : (
+        <ul class="barras-h">
+          {porEstado.map((e) => (
+            <li>
+              <span class="barras-h__nombre">{e.estado}</span>
+              <div class="barras-h__pista">
+                <div class="barras-h__barra" style={`width:${(e.cantidad / maxEstado) * 100}%`}></div>
+              </div>
+              <span class="barras-h__num">{e.cantidad}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+
+  <!-- 3. Catálogo -->
+  <section class="panel">
+    <h2>Productos por categoría</h2>
+    <ul class="barras-h">
+      {porCategoria.map((c) => (
+        <li>
+          <span class="barras-h__nombre">{c.categoria}</span>
+          <div class="barras-h__pista">
+            <div class="barras-h__barra" style={`width:${(c.cantidad / maxCategoria) * 100}%`}></div>
+          </div>
+          <span class="barras-h__num">{c.cantidad}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <!-- 4. Recientes -->
+  <section class="panel">
+    <div class="panel__encabezado">
+      <h2>Cotizaciones recientes</h2>
+      <a href="/cotizaciones">Ver todas</a>
+    </div>
+
+    {recientes.length === 0 ? (
+      <p class="vacio">Aún no hay cotizaciones.</p>
+    ) : (
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Cliente</th>
+            <th>Estado</th>
+            <th class="der">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {recientes.map((r) => (
+            <tr>
+              <td><a href={`/cotizaciones/${r.folio}`}>{r.folio}</a></td>
+              <td>{r.cliente || "—"}</td>
+              <td><span class="etiqueta">{r.estado}</span></td>
+              <td class="der">{mxn(r.subtotal)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </section>
+</AdminLayout>
