@@ -41,7 +41,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return conEncabezados(await context.rewrite("/prohibido"));
   }
 
-  context.locals.usuario = { nombre: `${sesion.perfil.firstName} ${sesion.perfil.lastName}` };
+  context.locals.usuario = {
+    id: sesion.perfil.id,
+    nombre: `${sesion.perfil.firstName} ${sesion.perfil.lastName}`,
+  };
   context.locals.token = sesion.token;
   return conEncabezados(await next());
 });

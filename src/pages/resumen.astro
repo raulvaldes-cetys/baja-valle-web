@@ -1,41 +1,33 @@
 ---
 import AdminLayout from "../layouts/AdminLayout.astro";
+import AvisoError from "../components/AvisoError.astro";
+import EstadoCotizacion from "../components/EstadoCotizacion.astro";
 import Tarjeta from "../components/Tarjeta.astro";
-import { z } from "zod";
 import { api } from "../lib/api";
+import { ESTADOS, cotizacionesSchema, estadisticasSchema } from "../lib/esquemas";
+import { ETIQUETA_ESTADO, mxn } from "../lib/formato";
 
-const estadisticasSchema = z.object({
-  users: z.object({ total: z.number(), admins: z.number(), clients: z.number() }),
-  productsByCategory: z.array(z.object({ category: z.string(), products: z.number() })),
-});
+const token = Astro.locals.token;
+const [estadisticas, recientes] = await Promise.all([
+  api("/admin/stats", estadisticasSchema, { token }).catch(() => undefined),
+  api("/admin/quotes?pageSize=5", cotizacionesSchema, { token }).catch(() => undefined),
+]);
+if (!estadisticas) Astro.response.status = 502;
 
-let estadisticas: z.infer<typeof estadisticasSchema> | undefined;
-try {
-  estadisticas = await api("/admin/stats", estadisticasSchema, { token: Astro.locals.token });
-} catch {
-  Astro.response.status = 502;
-}
-
-// Las cotizaciones y los contactos todavía no se guardan en la base de datos
-const porSemana: number[] = [];
-const porEstado: { estado: string; cantidad: number }[] = [];
-const recientes: { folio: string; cliente: string; estado: string; subtotal: number }[] = [];
-const SIN_REGISTRO = "Sin registro";
-const NOTA_COTIZACIONES = "Aún no se guardan en la base de datos";
-
-const porCategoria = (estadisticas?.productsByCategory ?? []).map((c) => ({
-  categoria: c.category,
-  cantidad: c.products,
-}));
-
-const mxn = (n: number) =>
-  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
-
-const maxSemana = Math.max(...porSemana, 1);
+const SIN_DATOS = "Sin datos";
+const semanas = estadisticas?.quotes.perWeek ?? [];
+const maxSemana = Math.max(...semanas.map((s) => s.quotes), 1);
+const porEstado = ESTADOS.map((e) => ({ estado: e, cantidad: estadisticas?.quotes.byStatus[e] ?? 0 }));
 const maxEstado = Math.max(...porEstado.map((e) => e.cantidad), 1);
-const maxCategoria = Math.max(...porCategoria.map((c) => c.cantidad), 1);
+const porCategoria = estadisticas?.productsByCategory ?? [];
+const maxCategoria = Math.max(...porCategoria.map((c) => c.products), 1);
 
-const sinCotizaciones = porSemana.length === 0;
+const enSemanas = semanas.reduce((suma, s) => suma + s.quotes, 0);
+const montoSemanas = semanas.reduce((suma, s) => suma + s.amount, 0);
+const etiquetaSemana = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" })
+    .format(new Date(`${iso}T00:00:00Z`))
+    .replace(/\./g, "");
 const panel = "rounded border border-borde bg-crema p-4";
 ---
 
@@ -43,21 +35,30 @@ const panel = "rounded border border-borde bg-crema p-4";
   <h1 class="text-xl font-semibold uppercase">Resumen</h1>
   <p class="text-sm">Últimas 8 semanas</p>
 
-  {
-    !estadisticas && (
-      <p class="mt-4 rounded border border-terracota p-3 text-sm text-terracota" role="alert">
-        No se pudieron cargar las estadísticas. Recarga la página en unos segundos.
-      </p>
-    )
-  }
+  {!estadisticas && <AvisoError mensaje="No se pudieron cargar las estadísticas. Recarga la página en unos segundos." />}
 
   <section class="mt-4 grid grid-cols-4 gap-4">
-    <Tarjeta etiqueta="Cotizaciones" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
-    <Tarjeta etiqueta="Total cotizado" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
-    <Tarjeta etiqueta="Contactos recibidos" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
+    <Tarjeta
+      etiqueta="Cotizaciones"
+      valor={estadisticas ? enSemanas : SIN_DATOS}
+      atenuado={!estadisticas}
+      secundario={estadisticas && `${estadisticas.quotes.byStatus.PENDING} pendientes de atender`}
+    />
+    <Tarjeta
+      etiqueta="Total cotizado"
+      valor={estadisticas ? mxn(montoSemanas, 0) : SIN_DATOS}
+      atenuado={!estadisticas}
+      secundario={estadisticas && enSemanas > 0 ? `Promedio ${mxn(montoSemanas / enSemanas, 0)} por cotización` : undefined}
+    />
+    <Tarjeta
+      etiqueta="Contactos recibidos"
+      valor={estadisticas?.contactRequests.last30Days ?? SIN_DATOS}
+      atenuado={!estadisticas}
+      secundario={estadisticas && `Últimos 30 días | ${estadisticas.contactRequests.total} en total`}
+    />
     <Tarjeta
       etiqueta="Usuarios"
-      valor={estadisticas?.users.total ?? SIN_REGISTRO}
+      valor={estadisticas?.users.total ?? SIN_DATOS}
       atenuado={!estadisticas}
       secundario={estadisticas && `${estadisticas.users.admins} admin | ${estadisticas.users.clients} clientes`}
     />
@@ -67,46 +68,45 @@ const panel = "rounded border border-borde bg-crema p-4";
     <div class={panel}>
       <h2 class="text-sm">Cotizaciones por semana</h2>
       {
-        sinCotizaciones ? (
-          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
+        enSemanas === 0 ? (
+          <p class="mt-6 text-sm">Aún no hay cotizaciones en estas semanas.</p>
         ) : (
-          <div class="mt-4 flex h-40 items-end gap-4 border-b border-tinta/40 px-2">
-            {porSemana.map((n, i) => (
-              <div class="flex h-full flex-1 flex-col items-center justify-end">
-                <div class="w-full bg-olivo" style={`height:${(n / maxSemana) * 100}%`} title={`${n} cotizaciones`} />
-              </div>
-            ))}
-          </div>
-        )
-      }
-      {
-        !sinCotizaciones && (
-          <div class="mt-1 flex gap-4 px-2 text-[0.6rem]">
-            {porSemana.map((_, i) => (
-              <span class="flex-1 text-center">S{i + 1}</span>
-            ))}
-          </div>
+          <>
+            <div class="mt-4 flex h-40 items-end gap-4 border-b border-tinta/40 px-2">
+              {semanas.map((s) => (
+                <div class="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  <span class="text-[0.6rem]">{s.quotes}</span>
+                  <div
+                    class="w-full bg-olivo"
+                    style={`height:${(s.quotes / maxSemana) * 100}%`}
+                    title={`${s.quotes} cotizaciones | ${mxn(s.amount, 0)}`}
+                  />
+                </div>
+              ))}
+            </div>
+            <div class="mt-1 flex gap-4 px-2 text-[0.6rem]">
+              {semanas.map((s) => (
+                <span class="flex-1 text-center">{etiquetaSemana(s.week)}</span>
+              ))}
+            </div>
+          </>
         )
       }
     </div>
 
     <div class={panel}>
       <h2 class="text-sm">Por estado</h2>
-      {
-        sinCotizaciones ? (
-          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
-        ) : (
-          <ul class="mt-4 space-y-2 text-[0.65rem]">
-            {porEstado.map((e) => (
-              <li class="grid grid-cols-[5rem_1fr_2rem] items-center gap-2">
-                <span>{e.estado}</span>
-                <div class="h-2 bg-terracota" style={`width:${(e.cantidad / maxEstado) * 100}%`} />
-                <span class="text-right">{e.cantidad}</span>
-              </li>
-            ))}
-          </ul>
-        )
-      }
+      <ul class="mt-4 space-y-3 text-[0.65rem]">
+        {
+          porEstado.map((e) => (
+            <li class="grid grid-cols-[5rem_1fr_2rem] items-center gap-2">
+              <a class="hover:underline" href={`/cotizaciones?estado=${e.estado}`}>{ETIQUETA_ESTADO[e.estado]}</a>
+              <div class="h-2 bg-terracota" style={`width:${(e.cantidad / maxEstado) * 100}%`} />
+              <span class="text-right">{e.cantidad}</span>
+            </li>
+          ))
+        }
+      </ul>
     </div>
   </section>
 
@@ -117,10 +117,10 @@ const panel = "rounded border border-borde bg-crema p-4";
       <ul class="mt-4 space-y-2 text-[0.65rem]">
         {
           porCategoria.map((c) => (
-            <li class="grid grid-cols-[5rem_1fr_2rem] items-center gap-2">
-              <span>{c.categoria}</span>
-              <div class="h-2 bg-vino" style={`width:${(c.cantidad / maxCategoria) * 100}%`} />
-              <span class="text-right">{c.cantidad}</span>
+            <li class="grid grid-cols-[8rem_1fr_2rem] items-center gap-2">
+              <span class="truncate" title={c.category}>{c.category}</span>
+              <div class="h-2 bg-vino" style={`width:${(c.products / maxCategoria) * 100}%`} />
+              <span class="text-right">{c.products}</span>
             </li>
           ))
         }
@@ -133,7 +133,7 @@ const panel = "rounded border border-borde bg-crema p-4";
         <a href="/cotizaciones" class="text-xs underline">Ver todas</a>
       </div>
       {
-        recientes.length === 0 ? (
+        !recientes || recientes.items.length === 0 ? (
           <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
         ) : (
           <table class="mt-3 w-full text-xs">
@@ -146,14 +146,16 @@ const panel = "rounded border border-borde bg-crema p-4";
               </tr>
             </thead>
             <tbody>
-              {recientes.map((r) => (
-                <tr>
-                  <td class="py-2.5 pl-2">{r.folio}</td>
-                  <td>{r.cliente}</td>
-                  <td>
-                    <span class="rounded-full border border-tinta px-2 py-0.5">{r.estado}</span>
+              {recientes.items.map((c) => (
+                <tr class="border-b border-borde">
+                  <td class="py-2.5 pl-2">
+                    <a class="underline" href={`/cotizaciones/${c.id}`}>{c.folio}</a>
                   </td>
-                  <td class="pr-2 text-right">{mxn(r.subtotal)}</td>
+                  <td>{c.firstName} {c.lastName}</td>
+                  <td>
+                    <EstadoCotizacion estado={c.status} />
+                  </td>
+                  <td class="pr-2 text-right">{mxn(c.subtotal)}</td>
                 </tr>
               ))}
             </tbody>

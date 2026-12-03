@@ -1,0 +1,112 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import AvisoError from "../../components/AvisoError.astro";
+import Paginacion from "../../components/Paginacion.astro";
+import { ApiError, api } from "../../lib/api";
+import { ROLES, usuariosSchema } from "../../lib/esquemas";
+import { ETIQUETA_ROL, fecha, paginaDe } from "../../lib/formato";
+import { z } from "zod";
+
+const POR_PAGINA = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const token = Astro.locals.token;
+const yo = Astro.locals.usuario?.id;
+const pagina = paginaDe(Astro.url);
+const url = (p: number) => (p > 1 ? `/usuarios?pagina=${p}` : "/usuarios");
+
+const MENSAJES: Record<number, string> = {
+  400: "No puedes cambiar tu propio rol.",
+  404: "El usuario ya no existe.",
+  409: "Debe quedar al menos un admin.",
+};
+let errorRol: string | undefined;
+
+if (Astro.request.method === "POST") {
+  const datos = await Astro.request.formData();
+  const id = datos.get("id");
+  const rol = datos.get("rol");
+  if (typeof id === "string" && UUID.test(id) && typeof rol === "string" && (ROLES as readonly string[]).includes(rol)) {
+    try {
+      await api(`/admin/users/${id}/role`, z.unknown(), { method: "PATCH", token, body: { role: rol } });
+      return Astro.redirect(`${url(pagina)}${pagina > 1 ? "&" : "?"}actualizado=1`, 303);
+    } catch (error) {
+      errorRol = (error instanceof ApiError && MENSAJES[error.status]) || "No se pudo cambiar el rol. Intenta de nuevo.";
+    }
+  } else {
+    errorRol = "Solicitud inválida.";
+  }
+}
+
+const resultado = await api(`/admin/users?page=${pagina}&pageSize=${POR_PAGINA}`, usuariosSchema, { token }).catch(
+  () => undefined,
+);
+if (!resultado) Astro.response.status = 502;
+const actualizado = Astro.url.searchParams.has("actualizado") && !errorRol;
+---
+
+<AdminLayout titulo="Usuarios">
+  <h1 class="text-xl font-semibold uppercase">Usuarios</h1>
+  <p class="text-sm">Los cambios de rol aplican en la siguiente petición del usuario y quedan en la bitácora.</p>
+
+  {
+    actualizado && (
+      <p class="mt-4 rounded border border-olivo p-3 text-sm" role="status">
+        Rol actualizado.
+      </p>
+    )
+  }
+  {errorRol && <AvisoError mensaje={errorRol} />}
+  {!resultado && <AvisoError />}
+
+  {
+    resultado && (
+      <section class="mt-6">
+        <table class="w-full text-xs">
+          <thead class="bg-arena">
+            <tr>
+              <th class="py-2 pl-2 text-left font-medium">Nombre</th>
+              <th class="text-left font-medium">Correo</th>
+              <th class="text-left font-medium">Rol</th>
+              <th class="text-left font-medium">Alta</th>
+              <th class="pr-2 text-right font-medium">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {resultado.items.map((u) => (
+              <tr class="border-b border-borde">
+                <td class="py-2.5 pl-2">
+                  {u.firstName} {u.lastName}
+                  {u.id === yo && <span class="ml-1 opacity-60">(tú)</span>}
+                </td>
+                <td>{u.email}</td>
+                <td>
+                  <span
+                    class:list={[
+                      "rounded-full border px-2 py-0.5",
+                      u.role === "ADMIN" ? "border-vino bg-vino text-white" : "border-tinta",
+                    ]}
+                  >
+                    {ETIQUETA_ROL[u.role]}
+                  </span>
+                </td>
+                <td>{fecha(u.createdAt)}</td>
+                <td class="pr-2 text-right">
+                  {u.id !== yo && (
+                    <form method="post">
+                      <input type="hidden" name="id" value={u.id} />
+                      <input type="hidden" name="rol" value={u.role === "ADMIN" ? "CLIENT" : "ADMIN"} />
+                      <button type="submit" class="underline">
+                        {u.role === "ADMIN" ? "Quitar admin" : "Hacer admin"}
+                      </button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={resultado.total} url={url} />
+      </section>
+    )
+  }
+</AdminLayout>

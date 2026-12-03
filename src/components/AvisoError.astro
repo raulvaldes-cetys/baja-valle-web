@@ -1,0 +1,8 @@
+---
+interface Props {
+  mensaje?: string;
+}
+const { mensaje = "No se pudo cargar la información. Recarga la página en unos segundos." } = Astro.props;
+---
+
+<p class="mt-4 rounded border border-terracota p-3 text-sm text-terracota" role="alert">{mensaje}</p>

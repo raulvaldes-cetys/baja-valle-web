@@ -1,0 +1,53 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import AvisoError from "../../components/AvisoError.astro";
+import Paginacion from "../../components/Paginacion.astro";
+import { api } from "../../lib/api";
+import { contactosSchema } from "../../lib/esquemas";
+import { fechaHora, paginaDe } from "../../lib/formato";
+
+const POR_PAGINA = 20;
+const pagina = paginaDe(Astro.url);
+const url = (p: number) => (p > 1 ? `/contactos?pagina=${p}` : "/contactos");
+
+const resultado = await api(`/admin/contact-requests?page=${pagina}&pageSize=${POR_PAGINA}`, contactosSchema, {
+  token: Astro.locals.token,
+}).catch(() => undefined);
+if (!resultado) Astro.response.status = 502;
+---
+
+<AdminLayout titulo="Contactos">
+  <h1 class="text-xl font-semibold uppercase">Contactos</h1>
+  <p class="text-sm">Mensajes enviados desde el formulario de contacto de la app.</p>
+
+  {!resultado && <AvisoError />}
+
+  {
+    resultado && (
+      <section class="mt-6">
+        {resultado.items.length === 0 ? (
+          <p class="text-sm">Aún no hay mensajes de contacto.</p>
+        ) : (
+          <>
+            <ul class="space-y-3">
+              {resultado.items.map((c) => (
+                <li class="rounded border border-borde p-4 text-xs">
+                  <div class="flex justify-between gap-4">
+                    <p>
+                      <span class="font-semibold">{c.firstName} {c.lastName}</span>
+                      <span class="ml-2 opacity-70">{c.email}</span>
+                      {c.userId && <span class="ml-2 rounded-full border border-tinta px-2 py-0.5">Cliente registrado</span>}
+                    </p>
+                    <span class="shrink-0 opacity-70">{fechaHora(c.createdAt)}</span>
+                  </div>
+                  <p class="mt-2 text-sm whitespace-pre-line">{c.message}</p>
+                </li>
+              ))}
+            </ul>
+            <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={resultado.total} url={url} />
+          </>
+        )}
+      </section>
+    )
+  }
+</AdminLayout>

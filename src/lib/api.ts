@@ -7,6 +7,7 @@ export const tokensSchema = z.object({
 });
 
 export const perfilSchema = z.object({
+  id: z.string(),
   firstName: z.string(),
   lastName: z.string(),
   role: z.enum(["ADMIN", "CLIENT"]),
@@ -19,7 +20,7 @@ export class ApiError extends Error {
 }
 
 interface Opciones {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH";
   token?: string;
   body?: unknown;
 }
