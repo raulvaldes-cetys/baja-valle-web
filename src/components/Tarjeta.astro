@@ -1,0 +1,14 @@
+---
+interface Props {
+  etiqueta: string;
+  valor: string | number;
+  secundario?: string;
+}
+const { etiqueta, valor, secundario } = Astro.props;
+---
+
+<div class="rounded border border-borde bg-crema p-4">
+  <p class="text-sm">{etiqueta}</p>
+  <p class="mt-1 text-3xl font-semibold">{valor}</p>
+  {secundario && <p class="mt-1 text-[0.65rem]">{secundario}</p>}
+</div>
