@@ -1,6 +1,6 @@
 declare namespace App {
   interface Locals {
-    usuario?: { nombre: string };
+    usuario?: { id: string; nombre: string };
     token?: string;
   }
 }

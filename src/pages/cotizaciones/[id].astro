@@ -1,0 +1,125 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import AvisoError from "../../components/AvisoError.astro";
+import EstadoCotizacion from "../../components/EstadoCotizacion.astro";
+import { ApiError, api } from "../../lib/api";
+import { ESTADOS, type Estado, detalleCotizacionSchema } from "../../lib/esquemas";
+import { ETIQUETA_ESTADO, fechaHora, mxn } from "../../lib/formato";
+import { z } from "zod";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const id = Astro.params.id ?? "";
+if (!UUID.test(id)) return Astro.rewrite("/404");
+
+const token = Astro.locals.token;
+let errorEstado = false;
+
+if (Astro.request.method === "POST") {
+  const estado = (await Astro.request.formData()).get("estado");
+  if (typeof estado === "string" && (ESTADOS as readonly string[]).includes(estado)) {
+    try {
+      await api(`/admin/quotes/${id}/status`, z.unknown(), { method: "PATCH", token, body: { status: estado } });
+      return Astro.redirect(`/cotizaciones/${id}?actualizada=1`, 303);
+    } catch {
+      errorEstado = true;
+    }
+  } else {
+    errorEstado = true;
+  }
+}
+
+let cotizacion: z.infer<typeof detalleCotizacionSchema> | undefined;
+try {
+  cotizacion = await api(`/admin/quotes/${id}`, detalleCotizacionSchema, { token });
+} catch (error) {
+  if (error instanceof ApiError && error.status === 404) return Astro.rewrite("/404");
+  Astro.response.status = 502;
+}
+const actualizada = Astro.url.searchParams.has("actualizada") && !errorEstado;
+const dato = "text-xs opacity-70";
+---
+
+<AdminLayout titulo={cotizacion?.folio ?? "Cotización"}>
+  <a href="/cotizaciones" class="text-xs underline">← Cotizaciones</a>
+
+  {!cotizacion && <AvisoError />}
+
+  {
+    cotizacion && (
+      <>
+        <div class="mt-2 flex items-center gap-4">
+          <h1 class="text-xl font-semibold uppercase">{cotizacion.folio}</h1>
+          <EstadoCotizacion estado={cotizacion.status} />
+        </div>
+        <p class="text-sm">{fechaHora(cotizacion.createdAt)}</p>
+
+        {actualizada && (
+          <p class="mt-4 rounded border border-olivo p-3 text-sm" role="status">
+            Estado actualizado. El cambio quedó registrado en la bitácora.
+          </p>
+        )}
+        {errorEstado && <AvisoError mensaje="No se pudo actualizar el estado. Intenta de nuevo." />}
+
+        <section class="mt-6 grid grid-cols-[2fr_1fr] gap-4">
+          <div class="rounded border border-borde p-4">
+            <h2 class="text-sm">Artículos</h2>
+            <table class="mt-3 w-full text-xs">
+              <thead class="bg-arena">
+                <tr>
+                  <th class="py-2 pl-2 text-left font-medium">Producto</th>
+                  <th class="text-right font-medium">Cantidad</th>
+                  <th class="text-right font-medium">Precio</th>
+                  <th class="pr-2 text-right font-medium">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cotizacion.items.map((item) => (
+                  <tr class="border-b border-borde">
+                    <td class="py-2.5 pl-2">{item.name}</td>
+                    <td class="text-right">{item.quantity}</td>
+                    <td class="text-right">{mxn(item.unitPrice)}</td>
+                    <td class="pr-2 text-right">{mxn(item.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3" class="py-2.5 text-right font-semibold">Subtotal</td>
+                  <td class="pr-2 text-right font-semibold">{mxn(cotizacion.subtotal)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <p class="mt-2 text-[0.65rem]">Precios tomados del catálogo al momento de la solicitud.</p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="rounded border border-borde p-4 text-sm">
+              <h2 class="text-sm">Cliente</h2>
+              <dl class="mt-3 space-y-2">
+                <div><dt class={dato}>Nombre</dt><dd>{cotizacion.firstName} {cotizacion.lastName}</dd></div>
+                <div><dt class={dato}>Correo</dt><dd class="break-all">{cotizacion.email}</dd></div>
+                <div><dt class={dato}>Viñedo</dt><dd>{cotizacion.company ?? "—"}</dd></div>
+                <div><dt class={dato}>Ubicación</dt><dd>{cotizacion.location}</dd></div>
+                <div><dt class={dato}>Cuenta</dt><dd>{cotizacion.userId ? "Cliente registrado" : "Invitado"}</dd></div>
+              </dl>
+            </div>
+
+            <form method="post" class="rounded border border-borde p-4 text-sm">
+              <label for="estado" class="text-sm">Cambiar estado</label>
+              <div class="mt-2 flex gap-2">
+                <select id="estado" name="estado" class="flex-1 rounded border border-tinta bg-crema px-2 py-1 text-xs">
+                  {ESTADOS.map((e: Estado) => (
+                    <option value={e} selected={e === cotizacion!.status}>
+                      {ETIQUETA_ESTADO[e]}
+                    </option>
+                  ))}
+                </select>
+                <button type="submit" class="rounded bg-vino px-3 py-1 text-xs text-white">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </>
+    )
+  }
+</AdminLayout>

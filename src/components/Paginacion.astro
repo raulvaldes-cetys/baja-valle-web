@@ -1,0 +1,20 @@
+---
+interface Props {
+  pagina: number;
+  porPagina: number;
+  total: number;
+  url: (pagina: number) => string;
+}
+const { pagina, porPagina, total, url } = Astro.props;
+
+const inicio = (pagina - 1) * porPagina;
+const hasta = Math.min(inicio + porPagina, total);
+---
+
+<div class="mt-4 flex justify-between text-xs">
+  <span>{total === 0 ? "0" : `${inicio + 1}–${hasta}`} de {total}</span>
+  <div class="flex gap-4">
+    {pagina > 1 ? <a class="underline" href={url(pagina - 1)}>Anterior</a> : <span class="opacity-40">Anterior</span>}
+    {hasta < total ? <a class="underline" href={url(pagina + 1)}>Siguiente</a> : <span class="opacity-40">Siguiente</span>}
+  </div>
+</div>

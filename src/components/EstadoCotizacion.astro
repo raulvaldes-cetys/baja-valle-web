@@ -1,0 +1,18 @@
+---
+import type { Estado } from "../lib/esquemas";
+import { ETIQUETA_ESTADO } from "../lib/formato";
+
+interface Props {
+  estado: Estado;
+}
+const { estado } = Astro.props;
+
+const ESTILO: Record<Estado, string> = {
+  PENDING: "border-tinta",
+  SENT: "border-olivo text-olivo",
+  ACCEPTED: "border-vino bg-vino text-white",
+  REJECTED: "border-terracota text-terracota",
+};
+---
+
+<span class:list={["inline-block rounded-full border px-2 py-0.5", ESTILO[estado]]}>{ETIQUETA_ESTADO[estado]}</span>

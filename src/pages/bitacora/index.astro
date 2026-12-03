@@ -1,0 +1,99 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import AvisoError from "../../components/AvisoError.astro";
+import Paginacion from "../../components/Paginacion.astro";
+import { api } from "../../lib/api";
+import { bitacoraSchema } from "../../lib/esquemas";
+import { ETIQUETA_ESTADO, ETIQUETA_ROL, fechaHora, paginaDe } from "../../lib/formato";
+
+const POR_PAGINA = 30;
+const pagina = paginaDe(Astro.url);
+const url = (p: number) => (p > 1 ? `/bitacora?pagina=${p}` : "/bitacora");
+const yo = Astro.locals.usuario?.id;
+
+const resultado = await api(`/admin/audit-logs?page=${pagina}&pageSize=${POR_PAGINA}`, bitacoraSchema, {
+  token: Astro.locals.token,
+}).catch(() => undefined);
+if (!resultado) Astro.response.status = 502;
+
+const ACCIONES: Record<string, string> = {
+  "quote.list": "Consultó la lista de cotizaciones",
+  "quote.read": "Abrió una cotización",
+  "quote.status.update": "Cambió el estado de una cotización",
+  "contact_request.list": "Consultó los mensajes de contacto",
+  "user.list": "Consultó la lista de usuarios",
+  "user.role.update": "Cambió el rol de un usuario",
+  "product.create": "Creó un producto",
+  "product.update": "Editó un producto",
+  "product.delete": "Eliminó un producto",
+  "category.create": "Creó una categoría",
+  "category.update": "Editó una categoría",
+  "category.delete": "Eliminó una categoría",
+};
+
+const ETIQUETAS: Record<string, string> = { ...ETIQUETA_ESTADO, ...ETIQUETA_ROL };
+const etiqueta = (valor: unknown) => ETIQUETAS[String(valor)] ?? String(valor);
+const detalle = (metadata: Record<string, unknown> | null) =>
+  metadata && "from" in metadata && "to" in metadata ? `${etiqueta(metadata.from)} → ${etiqueta(metadata.to)}` : "";
+const RECURSOS: Record<string, string> = {
+  quote: "Cotización",
+  contact_request: "Contacto",
+  user: "Usuario",
+  product: "Producto",
+  category: "Categoría",
+};
+const corto = (id: string | null) => (id ? id.slice(0, 8) : "—");
+---
+
+<AdminLayout titulo="Bitácora">
+  <h1 class="text-xl font-semibold uppercase">Bitácora</h1>
+  <p class="text-sm">
+    Registro de solo lectura de cada acceso a datos de clientes y de cada cambio. La aplicación no puede editarlo ni
+    borrarlo.
+  </p>
+
+  {!resultado && <AvisoError />}
+
+  {
+    resultado && (
+      <section class="mt-6">
+        {resultado.items.length === 0 ? (
+          <p class="text-sm">Aún no hay registros.</p>
+        ) : (
+          <>
+            <table class="w-full text-xs">
+              <thead class="bg-arena">
+                <tr>
+                  <th class="py-2 pl-2 text-left font-medium">Fecha</th>
+                  <th class="text-left font-medium">Usuario</th>
+                  <th class="text-left font-medium">Acción</th>
+                  <th class="text-left font-medium">Recurso</th>
+                  <th class="text-left font-medium">Detalle</th>
+                  <th class="pr-2 text-right font-medium">IP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultado.items.map((r) => (
+                  <tr class="border-b border-borde">
+                    <td class="py-2.5 pl-2 whitespace-nowrap">{fechaHora(r.createdAt)}</td>
+                    <td class="font-mono" title={r.actorId ?? undefined}>
+                      {r.actorId === yo ? "Tú" : corto(r.actorId)}
+                    </td>
+                    <td>{ACCIONES[r.action] ?? r.action}</td>
+                    <td title={r.resourceId ?? undefined}>
+                      {RECURSOS[r.resource] ?? r.resource}
+                      {r.resourceId && <span class="font-mono"> #{corto(r.resourceId)}</span>}
+                    </td>
+                    <td>{detalle(r.metadata)}</td>
+                    <td class="pr-2 text-right font-mono">{r.ip ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Paginacion pagina={pagina} porPagina={POR_PAGINA} total={resultado.total} url={url} />
+          </>
+        )}
+      </section>
+    )
+  }
+</AdminLayout>
