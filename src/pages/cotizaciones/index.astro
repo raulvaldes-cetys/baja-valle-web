@@ -1,17 +1,18 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
 
-// TODO: reemplaza estos datos de ejemplo por los de tu backend
-const todas = [
-  { folio: "BV-0048", cliente: "Ana Ejemplo", empresa: "Viñedo Ejemplo", estado: "Pendiente", articulos: 6, subtotal: 12450, fecha: "2026-11-02" },
-  { folio: "BV-0047", cliente: "Luis Muestra", empresa: "Bodega Muestra", estado: "Enviada", articulos: 3, subtotal: 8300, fecha: "2026-10-30" },
-  { folio: "BV-0046", cliente: "Ana Ejemplo", empresa: "Viñedo Ejemplo", estado: "Aceptada", articulos: 2, subtotal: 4120, fecha: "2026-10-28" },
-  { folio: "BV-0045", cliente: "Sofía Prueba", empresa: "Finca Prueba", estado: "Rechazada", articulos: 9, subtotal: 21900, fecha: "2026-10-27" },
-  { folio: "BV-0044", cliente: "Carlos Demo", empresa: "", estado: "Pendiente", articulos: 1, subtotal: 640, fecha: "2026-10-24" },
-  { folio: "BV-0043", cliente: "Marta Modelo", empresa: "Viñas Modelo", estado: "Enviada", articulos: 4, subtotal: 7215, fecha: "2026-10-22" },
-  { folio: "BV-0042", cliente: "Luis Muestra", empresa: "Bodega Muestra", estado: "Aceptada", articulos: 5, subtotal: 15080, fecha: "2026-10-20" },
-  { folio: "BV-0041", cliente: "Sofía Prueba", empresa: "Finca Prueba", estado: "Pendiente", articulos: 2, subtotal: 1980, fecha: "2026-10-17" },
-];
+interface Cotizacion {
+  folio: string;
+  cliente: string;
+  empresa: string;
+  estado: string;
+  articulos: number;
+  subtotal: number;
+  fecha: string;
+}
+
+// Las cotizaciones todavía no se guardan en la base de datos
+const todas: Cotizacion[] = [];
 
 const ESTADOS = ["Pendiente", "Enviada", "Aceptada", "Rechazada"];
 const POR_PAGINA = 20;
@@ -19,10 +20,9 @@ const POR_PAGINA = 20;
 // Filtro y página vienen de la URL
 const params = Astro.url.searchParams;
 const estadoParam = params.get("estado") ?? "";
-const estado = ESTADOS.includes(estadoParam) ? estadoParam : ""; // "" = Todas
+const estado = ESTADOS.includes(estadoParam) ? estadoParam : "";
 const pagina = Math.max(1, Number(params.get("pagina")) || 1);
 
-// TODO: en tu backend esto lo hace el servidor (filtrar, ordenar y paginar)
 const filtradas = estado ? todas.filter((c) => c.estado === estado) : todas;
 const total = filtradas.length;
 const inicio = (pagina - 1) * POR_PAGINA;
@@ -50,80 +50,65 @@ const hayAnterior = pagina > 1;
 const haySiguiente = hasta < total;
 ---
 <AdminLayout titulo="Cotizaciones">
-  <h1>Cotizaciones</h1>
+  <h1 class="text-xl font-semibold uppercase">Cotizaciones</h1>
 
-  <nav class="filtros" aria-label="Filtrar por estado">
-    <a
-      href="/cotizaciones"
-      class:list={["filtro", { "filtro--actual": estado === "" }]}
-      aria-current={estado === "" ? "true" : undefined}
-    >
-      Todas
-    </a>
-    {ESTADOS.map((e) => (
+  <nav class="mt-4 flex gap-4 text-xs" aria-label="Filtrar por estado">
+    {[{ e: "", texto: "Todas" }, ...ESTADOS.map((e) => ({ e, texto: e }))].map(({ e, texto }) => (
       <a
         href={url(1, e)}
-        class:list={["filtro", { "filtro--actual": estado === e }]}
+        class:list={[
+          "w-20 rounded-full border border-tinta py-1 text-center",
+          estado === e && "bg-vino text-white border-vino",
+        ]}
         aria-current={estado === e ? "true" : undefined}
       >
-        {e}
+        {texto}
       </a>
     ))}
   </nav>
 
-  <section class="panel">
+  <section class="mt-6">
     {filas.length === 0 ? (
-      <p class="vacio">
+      <p class="text-sm">
         Aún no hay cotizaciones. Aparecerán aquí cuando un cliente envíe una desde la app.
       </p>
     ) : (
       <>
-        <div class="tabla-scroll">
-          <table class="tabla">
-            <thead>
-              <tr>
-                <th>Folio</th>
-                <th>Cliente</th>
-                <th>Empresa</th>
-                <th>Estado</th>
-                <th class="der">Artículos</th>
-                <th class="der">Subtotal</th>
-                <th>Fecha</th>
+        <table class="w-full text-xs">
+          <thead class="bg-arena">
+            <tr>
+              <th class="py-2 pl-2 text-left font-medium">Folio</th>
+              <th class="text-left font-medium">Cliente</th>
+              <th class="text-left font-medium">Viñedo</th>
+              <th class="text-left font-medium">Estado</th>
+              <th class="text-right font-medium">Artículos</th>
+              <th class="text-right font-medium">Subtotal</th>
+              <th class="pr-2 text-right font-medium">Fecha</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((c) => (
+              <tr class="border-b border-borde">
+                <td class="py-2.5 pl-2"><a class="underline" href={`/cotizaciones/${c.folio}`}>{c.folio}</a></td>
+                <td>{c.cliente}</td>
+                <td>{c.empresa}</td>
+                <td><span class="rounded-full border border-tinta px-2 py-0.5">{c.estado}</span></td>
+                <td class="text-right">{c.articulos}</td>
+                <td class="text-right">{mxn(c.subtotal)}</td>
+                <td class="pr-2 text-right">{fecha(c.fecha)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {filas.map((c) => (
-                <tr class="fila-link">
-                  <td><a href={`/cotizaciones/${c.folio}`}>{c.folio}</a></td>
-                  <td>{c.cliente || "—"}</td>
-                  <td>{c.empresa || "—"}</td>
-                  <td><span class="etiqueta" data-estado={c.estado}>{c.estado}</span></td>
-                  <td class="der">{c.articulos}</td>
-                  <td class="der">{mxn(c.subtotal)}</td>
-                  <td>{fecha(c.fecha)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
 
-        <div class="paginacion">
+        <div class="mt-4 flex justify-between text-xs">
           <span>{inicio + 1}–{hasta} de {total}</span>
-          <div class="paginacion__botones">
-            {hayAnterior ? (
-              <a href={url(pagina - 1, estado)}>Anterior</a>
-            ) : (
-              <span class="paginacion__off">Anterior</span>
-            )}
-            {haySiguiente ? (
-              <a href={url(pagina + 1, estado)}>Siguiente</a>
-            ) : (
-              <span class="paginacion__off">Siguiente</span>
-            )}
+          <div class="flex gap-4">
+            {hayAnterior ? <a class="underline" href={url(pagina - 1, estado)}>Anterior</a> : <span class="opacity-40">Anterior</span>}
+            {haySiguiente ? <a class="underline" href={url(pagina + 1, estado)}>Siguiente</a> : <span class="opacity-40">Siguiente</span>}
           </div>
         </div>
       </>
     )}
   </section>
 </AdminLayout>
-  

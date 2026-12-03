@@ -7,8 +7,8 @@ interface Props {
 const { etiqueta, valor, secundario } = Astro.props;
 ---
 
-<div class="tarjeta">
-  <p class="tarjeta__etiqueta">{etiqueta}</p>
-  <p class="tarjeta__valor">{valor}</p>
-  {secundario && <p class="tarjeta__secundario">{secundario}</p>}
+<div class="rounded border border-borde bg-crema p-4">
+  <p class="text-sm">{etiqueta}</p>
+  <p class="mt-1 text-3xl font-semibold">{valor}</p>
+  {secundario && <p class="mt-1 text-[0.65rem]">{secundario}</p>}
 </div>

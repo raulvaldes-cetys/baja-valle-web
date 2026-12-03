@@ -1,5 +1,5 @@
 ---
-import "../styles/admin.css";
+import "../styles/global.css";
 
 interface Props {
   titulo: string;
@@ -7,8 +7,7 @@ interface Props {
 const { titulo } = Astro.props;
 const ruta = Astro.url.pathname;
 
-// TODO: el nombre sale de la sesión
-const usuario = "Admin Ejemplo";
+const usuario = Astro.locals.usuario?.nombre ?? "Administrador";
 
 const enlaces = [
   { href: "/resumen", texto: "Resumen" },
@@ -22,33 +21,56 @@ const enlaces = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{titulo} · Baja Valle</title>
   </head>
-  <body>
-    <div class="admin">
-      <aside class="menu">
-        <div class="menu__logo">LOGO</div>
+  <body class="min-h-screen bg-crema font-sans text-tinta antialiased">
+    <div class="grid min-h-screen grid-cols-[14rem_1fr]">
+      <aside class="sticky top-0 flex h-screen flex-col bg-arena py-8">
+        <div class="flex flex-col items-center px-4 text-center">
+          <div
+            class="h-9 w-16 bg-tinta [mask-image:url(/images/monograma.png)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+            aria-hidden="true"
+          >
+          </div>
+          <p class="mt-1 text-xl font-semibold tracking-wide">BAJA VALLE</p>
+          <p class="text-[0.55rem] tracking-[0.2em]">TODO PARA VIÑEDOS</p>
+        </div>
 
-        <nav>
-          {enlaces.map((e) => (
-            <a
-              href={e.href}
-              class:list={["menu__link", { "menu__link--actual": ruta.startsWith(e.href) }]}
-              aria-current={ruta.startsWith(e.href) ? "page" : undefined}
-            >
-              {e.texto}
-            </a>
-          ))}
+        <nav class="mt-8 flex flex-col">
+          {
+            enlaces.map((e) => {
+              const actual = ruta.startsWith(e.href);
+              return (
+                <a
+                  href={e.href}
+                  class:list={[
+                    "px-6 py-2 text-sm tracking-wide",
+                    actual ? "bg-vino text-white" : "hover:bg-borde",
+                  ]}
+                  aria-current={actual ? "page" : undefined}
+                >
+                  {e.texto}
+                </a>
+              );
+            })
+          }
         </nav>
 
-        <div class="menu__usuario">
-          <p>{usuario}</p>
-          <!-- TODO: cambia la URL por tu endpoint de cerrar sesión -->
-          <a href="/api/logout">Cerrar sesión</a>
+        <div class="mx-4 mt-auto border-t border-borde pt-4 text-xs">
+          <p class="mb-2">{usuario}</p>
+          <form method="post" action="/logout">
+            <button type="submit" class="flex items-center gap-1 underline">
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />
+              </svg>
+              Cerrar sesión
+            </button>
+          </form>
         </div>
       </aside>
 
-      <main class="contenido">
+      <main class="px-10 py-8">
         <slot />
       </main>
     </div>
