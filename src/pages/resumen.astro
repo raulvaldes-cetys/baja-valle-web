@@ -1,37 +1,32 @@
 ---
 import AdminLayout from "../layouts/AdminLayout.astro";
 import Tarjeta from "../components/Tarjeta.astro";
+import { z } from "zod";
+import { api } from "../lib/api";
 
-const resumen = {
-  cotizaciones: 48,
-  totalCotizado: 312450,
-  contactos: 17,
-  usuarios: 126,
-  admins: 2,
-  clientes: 124,
-};
+const estadisticasSchema = z.object({
+  users: z.object({ total: z.number(), admins: z.number(), clients: z.number() }),
+  productsByCategory: z.array(z.object({ category: z.string(), products: z.number() })),
+});
 
-const porSemana = [4, 6, 5, 8, 7, 9, 5, 4];
+let estadisticas: z.infer<typeof estadisticasSchema> | undefined;
+try {
+  estadisticas = await api("/admin/stats", estadisticasSchema, { token: Astro.locals.token });
+} catch {
+  Astro.response.status = 502;
+}
 
-const porEstado = [
-  { estado: "Pendiente", cantidad: 21 },
-  { estado: "Enviada", cantidad: 13 },
-  { estado: "Aceptada", cantidad: 9 },
-  { estado: "Rechazada", cantidad: 5 },
-];
+// Las cotizaciones y los contactos todavía no se guardan en la base de datos
+const porSemana: number[] = [];
+const porEstado: { estado: string; cantidad: number }[] = [];
+const recientes: { folio: string; cliente: string; estado: string; subtotal: number }[] = [];
+const SIN_REGISTRO = "Sin registro";
+const NOTA_COTIZACIONES = "Aún no se guardan en la base de datos";
 
-const porCategoria = [
-  { categoria: "Corchos", cantidad: 34 },
-  { categoria: "Etiquetas", cantidad: 24 },
-  { categoria: "Riego", cantidad: 16 },
-  { categoria: "Barricas", cantidad: 8 },
-];
-
-const recientes = [
-  { folio: "BV-0048", cliente: "Viñedo Ejemplo", estado: "Pendiente", subtotal: 12450 },
-  { folio: "BV-0047", cliente: "Bodega Muestra", estado: "Enviada", subtotal: 8300 },
-  { folio: "BV-0046", cliente: "Ana Ejemplo", estado: "Aceptada", subtotal: 4120 },
-];
+const porCategoria = (estadisticas?.productsByCategory ?? []).map((c) => ({
+  categoria: c.category,
+  cantidad: c.products,
+}));
 
 const mxn = (n: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
@@ -40,7 +35,7 @@ const maxSemana = Math.max(...porSemana, 1);
 const maxEstado = Math.max(...porEstado.map((e) => e.cantidad), 1);
 const maxCategoria = Math.max(...porCategoria.map((c) => c.cantidad), 1);
 
-const sinCotizaciones = resumen.cotizaciones === 0;
+const sinCotizaciones = porSemana.length === 0;
 const panel = "rounded border border-borde bg-crema p-4";
 ---
 
@@ -48,14 +43,23 @@ const panel = "rounded border border-borde bg-crema p-4";
   <h1 class="text-xl font-semibold uppercase">Resumen</h1>
   <p class="text-sm">Últimas 8 semanas</p>
 
+  {
+    !estadisticas && (
+      <p class="mt-4 rounded border border-terracota p-3 text-sm text-terracota" role="alert">
+        No se pudieron cargar las estadísticas. Recarga la página en unos segundos.
+      </p>
+    )
+  }
+
   <section class="mt-4 grid grid-cols-4 gap-4">
-    <Tarjeta etiqueta="Cotizaciones" valor={resumen.cotizaciones} />
-    <Tarjeta etiqueta="Total cotizado" valor={mxn(resumen.totalCotizado)} />
-    <Tarjeta etiqueta="Contactos recibidos" valor={resumen.contactos} />
+    <Tarjeta etiqueta="Cotizaciones" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
+    <Tarjeta etiqueta="Total cotizado" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
+    <Tarjeta etiqueta="Contactos recibidos" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
     <Tarjeta
       etiqueta="Usuarios"
-      valor={resumen.usuarios}
-      secundario={`${resumen.admins} admin | ${resumen.clientes} clientes`}
+      valor={estadisticas?.users.total ?? SIN_REGISTRO}
+      atenuado={!estadisticas}
+      secundario={estadisticas && `${estadisticas.users.admins} admin | ${estadisticas.users.clients} clientes`}
     />
   </section>
 
@@ -64,7 +68,7 @@ const panel = "rounded border border-borde bg-crema p-4";
       <h2 class="text-sm">Cotizaciones por semana</h2>
       {
         sinCotizaciones ? (
-          <p class="mt-6 text-sm">Aún no hay cotizaciones.</p>
+          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
         ) : (
           <div class="mt-4 flex h-40 items-end gap-4 border-b border-tinta/40 px-2">
             {porSemana.map((n, i) => (
@@ -90,7 +94,7 @@ const panel = "rounded border border-borde bg-crema p-4";
       <h2 class="text-sm">Por estado</h2>
       {
         sinCotizaciones ? (
-          <p class="mt-6 text-sm">Aún no hay cotizaciones.</p>
+          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
         ) : (
           <ul class="mt-4 space-y-2 text-[0.65rem]">
             {porEstado.map((e) => (
@@ -109,6 +113,7 @@ const panel = "rounded border border-borde bg-crema p-4";
   <section class="mt-4 grid grid-cols-[2fr_3fr] gap-4">
     <div class={panel}>
       <h2 class="text-sm">Productos por categoría</h2>
+      {porCategoria.length === 0 && <p class="mt-6 text-sm">Sin productos registrados.</p>}
       <ul class="mt-4 space-y-2 text-[0.65rem]">
         {
           porCategoria.map((c) => (
@@ -129,7 +134,7 @@ const panel = "rounded border border-borde bg-crema p-4";
       </div>
       {
         recientes.length === 0 ? (
-          <p class="mt-6 text-sm">Aún no hay cotizaciones.</p>
+          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
         ) : (
           <table class="mt-3 w-full text-xs">
             <thead class="bg-arena">
