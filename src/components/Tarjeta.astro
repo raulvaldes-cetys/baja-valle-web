@@ -1,0 +1,15 @@
+---
+interface Props {
+  etiqueta: string;
+  valor: string | number;
+  secundario?: string;
+  atenuado?: boolean;
+}
+const { etiqueta, valor, secundario, atenuado = false } = Astro.props;
+---
+
+<div class="rounded border border-borde bg-crema p-4">
+  <p class="text-sm">{etiqueta}</p>
+  <p class:list={["mt-1 font-semibold", atenuado ? "py-1.5 text-lg opacity-60" : "text-3xl"]}>{valor}</p>
+  {secundario && <p class="mt-1 text-[0.65rem]">{secundario}</p>}
+</div>

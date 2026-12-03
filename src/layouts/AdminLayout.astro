@@ -1,0 +1,71 @@
+---
+import "../styles/global.css";
+import Logo from "../components/Logo.astro";
+
+interface Props {
+  titulo: string;
+}
+const { titulo } = Astro.props;
+const ruta = Astro.url.pathname;
+
+const usuario = Astro.locals.usuario?.nombre ?? "Administrador";
+
+const enlaces = [
+  { href: "/resumen", texto: "Resumen" },
+  { href: "/cotizaciones", texto: "Cotizaciones" },
+  { href: "/usuarios", texto: "Usuarios" },
+  { href: "/bitacora", texto: "Bitácora" },
+];
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{titulo} · Baja Valle</title>
+  </head>
+  <body class="min-h-screen bg-crema font-sans text-tinta antialiased">
+    <div class="grid min-h-screen grid-cols-[14rem_1fr]">
+      <aside class="sticky top-0 flex h-screen flex-col bg-arena py-8">
+        <Logo />
+
+        <nav class="mt-8 flex flex-col">
+          {
+            enlaces.map((e) => {
+              const actual = ruta.startsWith(e.href);
+              return (
+                <a
+                  href={e.href}
+                  class:list={[
+                    "px-6 py-2 text-sm tracking-wide",
+                    actual ? "bg-vino text-white" : "hover:bg-borde",
+                  ]}
+                  aria-current={actual ? "page" : undefined}
+                >
+                  {e.texto}
+                </a>
+              );
+            })
+          }
+        </nav>
+
+        <div class="mx-4 mt-auto border-t border-borde pt-4 text-xs">
+          <p class="mb-2">{usuario}</p>
+          <form method="post" action="/logout">
+            <button type="submit" class="flex items-center gap-1 underline">
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />
+              </svg>
+              Cerrar sesión
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <main class="px-10 py-8">
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>

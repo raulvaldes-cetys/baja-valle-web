@@ -1,0 +1,24 @@
+---
+import "../styles/global.css";
+import Logo from "../components/Logo.astro";
+
+interface Props {
+  titulo: string;
+}
+const { titulo } = Astro.props;
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{titulo} · Baja Valle</title>
+  </head>
+  <body class="grid min-h-screen place-items-center bg-arena font-sans text-tinta antialiased">
+    <main class="w-full max-w-sm rounded border border-borde bg-crema p-8">
+      <Logo />
+      <slot />
+    </main>
+  </body>
+</html>

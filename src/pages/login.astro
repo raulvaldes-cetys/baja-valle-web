@@ -1,0 +1,48 @@
+---
+import { z } from "zod";
+import PlainLayout from "../layouts/PlainLayout.astro";
+import { ApiError, api, tokensSchema } from "../lib/api";
+import { guardarTokens } from "../lib/sesion";
+
+const credenciales = z.object({
+  email: z.email().max(254),
+  password: z.string().min(1).max(128),
+});
+
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const datos = credenciales.safeParse(Object.fromEntries(await Astro.request.formData()));
+  if (!datos.success) {
+    error = "Escribe un correo y una contraseña válidos.";
+  } else {
+    try {
+      guardarTokens(Astro.cookies, await api("/auth/login", tokensSchema, { method: "POST", body: datos.data }));
+      return Astro.redirect("/resumen");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) error = "Correo o contraseña incorrectos.";
+      else if (e instanceof ApiError && e.status === 429) error = "Demasiados intentos. Espera un minuto e inténtalo de nuevo.";
+      else error = "No se pudo iniciar sesión. Inténtalo más tarde.";
+      Astro.response.status = e instanceof ApiError ? e.status : 502;
+    }
+  }
+}
+
+const campo = "mt-1 w-full rounded border border-borde bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-vino";
+---
+
+<PlainLayout titulo="Iniciar sesión">
+  <form method="post" class="mt-8 space-y-4">
+    <label class="block text-sm">
+      Correo
+      <input class={campo} type="email" name="email" autocomplete="username" required maxlength="254" />
+    </label>
+    <label class="block text-sm">
+      Contraseña
+      <input class={campo} type="password" name="password" autocomplete="current-password" required maxlength="128" />
+    </label>
+    {error && <p class="text-sm text-terracota" role="alert">{error}</p>}
+    <button type="submit" class="w-full rounded bg-vino py-2 text-sm font-medium text-white">Iniciar sesión</button>
+  </form>
+  <p class="mt-6 text-center text-[0.65rem]">Usa el mismo correo y contraseña que en la app de Baja Valle.</p>
+</PlainLayout>
