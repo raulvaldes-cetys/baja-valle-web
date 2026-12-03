@@ -1,0 +1,114 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+
+interface Cotizacion {
+  folio: string;
+  cliente: string;
+  empresa: string;
+  estado: string;
+  articulos: number;
+  subtotal: number;
+  fecha: string;
+}
+
+// Las cotizaciones todavía no se guardan en la base de datos
+const todas: Cotizacion[] = [];
+
+const ESTADOS = ["Pendiente", "Enviada", "Aceptada", "Rechazada"];
+const POR_PAGINA = 20;
+
+// Filtro y página vienen de la URL
+const params = Astro.url.searchParams;
+const estadoParam = params.get("estado") ?? "";
+const estado = ESTADOS.includes(estadoParam) ? estadoParam : "";
+const pagina = Math.max(1, Number(params.get("pagina")) || 1);
+
+const filtradas = estado ? todas.filter((c) => c.estado === estado) : todas;
+const total = filtradas.length;
+const inicio = (pagina - 1) * POR_PAGINA;
+const filas = filtradas.slice(inicio, inicio + POR_PAGINA);
+const hasta = inicio + filas.length;
+
+// Arma la URL conservando el filtro
+const url = (p: number, e: string) => {
+  const q = new URLSearchParams();
+  if (e) q.set("estado", e);
+  if (p > 1) q.set("pagina", String(p));
+  const s = q.toString();
+  return s ? `/cotizaciones?${s}` : "/cotizaciones";
+};
+
+const mxn = (n: number) =>
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
+
+const fecha = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" })
+    .format(new Date(`${iso}T12:00:00`))
+    .replace(/\./g, "");
+
+const hayAnterior = pagina > 1;
+const haySiguiente = hasta < total;
+---
+<AdminLayout titulo="Cotizaciones">
+  <h1 class="text-xl font-semibold uppercase">Cotizaciones</h1>
+
+  <nav class="mt-4 flex gap-4 text-xs" aria-label="Filtrar por estado">
+    {[{ e: "", texto: "Todas" }, ...ESTADOS.map((e) => ({ e, texto: e }))].map(({ e, texto }) => (
+      <a
+        href={url(1, e)}
+        class:list={[
+          "w-20 rounded-full border border-tinta py-1 text-center",
+          estado === e && "bg-vino text-white border-vino",
+        ]}
+        aria-current={estado === e ? "true" : undefined}
+      >
+        {texto}
+      </a>
+    ))}
+  </nav>
+
+  <section class="mt-6">
+    {filas.length === 0 ? (
+      <p class="text-sm">
+        Aún no hay cotizaciones. Aparecerán aquí cuando un cliente envíe una desde la app.
+      </p>
+    ) : (
+      <>
+        <table class="w-full text-xs">
+          <thead class="bg-arena">
+            <tr>
+              <th class="py-2 pl-2 text-left font-medium">Folio</th>
+              <th class="text-left font-medium">Cliente</th>
+              <th class="text-left font-medium">Viñedo</th>
+              <th class="text-left font-medium">Estado</th>
+              <th class="text-right font-medium">Artículos</th>
+              <th class="text-right font-medium">Subtotal</th>
+              <th class="pr-2 text-right font-medium">Fecha</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map((c) => (
+              <tr class="border-b border-borde">
+                <td class="py-2.5 pl-2"><a class="underline" href={`/cotizaciones/${c.folio}`}>{c.folio}</a></td>
+                <td>{c.cliente}</td>
+                <td>{c.empresa}</td>
+                <td><span class="rounded-full border border-tinta px-2 py-0.5">{c.estado}</span></td>
+                <td class="text-right">{c.articulos}</td>
+                <td class="text-right">{mxn(c.subtotal)}</td>
+                <td class="pr-2 text-right">{fecha(c.fecha)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div class="mt-4 flex justify-between text-xs">
+          <span>{inicio + 1}–{hasta} de {total}</span>
+          <div class="flex gap-4">
+            {hayAnterior ? <a class="underline" href={url(pagina - 1, estado)}>Anterior</a> : <span class="opacity-40">Anterior</span>}
+            {haySiguiente ? <a class="underline" href={url(pagina + 1, estado)}>Siguiente</a> : <span class="opacity-40">Siguiente</span>}
+          </div>
+        </div>
+      </>
+    )}
+  </section>
+</AdminLayout>

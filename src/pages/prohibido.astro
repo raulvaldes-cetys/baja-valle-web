@@ -1,0 +1,13 @@
+---
+import PlainLayout from "../layouts/PlainLayout.astro";
+
+Astro.response.status = 403;
+---
+
+<PlainLayout titulo="Sin acceso">
+  <h1 class="mt-8 text-center text-sm font-semibold">Tu cuenta no tiene acceso al panel</h1>
+  <p class="mt-2 text-center text-xs">El panel es solo para administradores de Baja Valle.</p>
+  <form method="post" action="/logout" class="mt-6">
+    <button type="submit" class="w-full rounded border border-tinta py-2 text-sm">Cerrar sesión</button>
+  </form>
+</PlainLayout>

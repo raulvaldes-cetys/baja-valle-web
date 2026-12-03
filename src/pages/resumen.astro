@@ -1,0 +1,165 @@
+---
+import AdminLayout from "../layouts/AdminLayout.astro";
+import Tarjeta from "../components/Tarjeta.astro";
+import { z } from "zod";
+import { api } from "../lib/api";
+
+const estadisticasSchema = z.object({
+  users: z.object({ total: z.number(), admins: z.number(), clients: z.number() }),
+  productsByCategory: z.array(z.object({ category: z.string(), products: z.number() })),
+});
+
+let estadisticas: z.infer<typeof estadisticasSchema> | undefined;
+try {
+  estadisticas = await api("/admin/stats", estadisticasSchema, { token: Astro.locals.token });
+} catch {
+  Astro.response.status = 502;
+}
+
+// Las cotizaciones y los contactos todavía no se guardan en la base de datos
+const porSemana: number[] = [];
+const porEstado: { estado: string; cantidad: number }[] = [];
+const recientes: { folio: string; cliente: string; estado: string; subtotal: number }[] = [];
+const SIN_REGISTRO = "Sin registro";
+const NOTA_COTIZACIONES = "Aún no se guardan en la base de datos";
+
+const porCategoria = (estadisticas?.productsByCategory ?? []).map((c) => ({
+  categoria: c.category,
+  cantidad: c.products,
+}));
+
+const mxn = (n: number) =>
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
+
+const maxSemana = Math.max(...porSemana, 1);
+const maxEstado = Math.max(...porEstado.map((e) => e.cantidad), 1);
+const maxCategoria = Math.max(...porCategoria.map((c) => c.cantidad), 1);
+
+const sinCotizaciones = porSemana.length === 0;
+const panel = "rounded border border-borde bg-crema p-4";
+---
+
+<AdminLayout titulo="Resumen">
+  <h1 class="text-xl font-semibold uppercase">Resumen</h1>
+  <p class="text-sm">Últimas 8 semanas</p>
+
+  {
+    !estadisticas && (
+      <p class="mt-4 rounded border border-terracota p-3 text-sm text-terracota" role="alert">
+        No se pudieron cargar las estadísticas. Recarga la página en unos segundos.
+      </p>
+    )
+  }
+
+  <section class="mt-4 grid grid-cols-4 gap-4">
+    <Tarjeta etiqueta="Cotizaciones" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
+    <Tarjeta etiqueta="Total cotizado" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
+    <Tarjeta etiqueta="Contactos recibidos" valor={SIN_REGISTRO} secundario={NOTA_COTIZACIONES} atenuado />
+    <Tarjeta
+      etiqueta="Usuarios"
+      valor={estadisticas?.users.total ?? SIN_REGISTRO}
+      atenuado={!estadisticas}
+      secundario={estadisticas && `${estadisticas.users.admins} admin | ${estadisticas.users.clients} clientes`}
+    />
+  </section>
+
+  <section class="mt-4 grid grid-cols-[3fr_2fr] gap-4">
+    <div class={panel}>
+      <h2 class="text-sm">Cotizaciones por semana</h2>
+      {
+        sinCotizaciones ? (
+          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
+        ) : (
+          <div class="mt-4 flex h-40 items-end gap-4 border-b border-tinta/40 px-2">
+            {porSemana.map((n, i) => (
+              <div class="flex h-full flex-1 flex-col items-center justify-end">
+                <div class="w-full bg-olivo" style={`height:${(n / maxSemana) * 100}%`} title={`${n} cotizaciones`} />
+              </div>
+            ))}
+          </div>
+        )
+      }
+      {
+        !sinCotizaciones && (
+          <div class="mt-1 flex gap-4 px-2 text-[0.6rem]">
+            {porSemana.map((_, i) => (
+              <span class="flex-1 text-center">S{i + 1}</span>
+            ))}
+          </div>
+        )
+      }
+    </div>
+
+    <div class={panel}>
+      <h2 class="text-sm">Por estado</h2>
+      {
+        sinCotizaciones ? (
+          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
+        ) : (
+          <ul class="mt-4 space-y-2 text-[0.65rem]">
+            {porEstado.map((e) => (
+              <li class="grid grid-cols-[5rem_1fr_2rem] items-center gap-2">
+                <span>{e.estado}</span>
+                <div class="h-2 bg-terracota" style={`width:${(e.cantidad / maxEstado) * 100}%`} />
+                <span class="text-right">{e.cantidad}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
+  </section>
+
+  <section class="mt-4 grid grid-cols-[2fr_3fr] gap-4">
+    <div class={panel}>
+      <h2 class="text-sm">Productos por categoría</h2>
+      {porCategoria.length === 0 && <p class="mt-6 text-sm">Sin productos registrados.</p>}
+      <ul class="mt-4 space-y-2 text-[0.65rem]">
+        {
+          porCategoria.map((c) => (
+            <li class="grid grid-cols-[5rem_1fr_2rem] items-center gap-2">
+              <span>{c.categoria}</span>
+              <div class="h-2 bg-vino" style={`width:${(c.cantidad / maxCategoria) * 100}%`} />
+              <span class="text-right">{c.cantidad}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div class={panel}>
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm">Cotizaciones recientes</h2>
+        <a href="/cotizaciones" class="text-xs underline">Ver todas</a>
+      </div>
+      {
+        recientes.length === 0 ? (
+          <p class="mt-6 text-sm">Aún no hay cotizaciones registradas.</p>
+        ) : (
+          <table class="mt-3 w-full text-xs">
+            <thead class="bg-arena">
+              <tr>
+                <th class="py-1.5 pl-2 text-left font-medium">Folio</th>
+                <th class="text-left font-medium">Cliente</th>
+                <th class="text-left font-medium">Estado</th>
+                <th class="pr-2 text-right font-medium">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recientes.map((r) => (
+                <tr>
+                  <td class="py-2.5 pl-2">{r.folio}</td>
+                  <td>{r.cliente}</td>
+                  <td>
+                    <span class="rounded-full border border-tinta px-2 py-0.5">{r.estado}</span>
+                  </td>
+                  <td class="pr-2 text-right">{mxn(r.subtotal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      }
+    </div>
+  </section>
+</AdminLayout>
