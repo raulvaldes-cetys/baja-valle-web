@@ -21,7 +21,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
   if (PUBLICAS.some((ruta) => pathname.startsWith(ruta))) return conEncabezados(await next());
 
-  const sesion = await obtenerSesion(context.cookies);
+  let sesion;
+  try {
+    sesion = await obtenerSesion(context.cookies);
+  } catch {
+    return conEncabezados(
+      new Response("El servicio no está disponible. Inténtalo de nuevo en unos segundos.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      }),
+    );
+  }
   if (!sesion) {
     borrarTokens(context.cookies);
     return conEncabezados(context.redirect("/login"));
